@@ -1,0 +1,12 @@
+# Entornos virtuales
+venv/
+.venv/
+
+# Temporales de Python
+__pycache__/
+*.pyc
+
+# Archivos
+temp.txt
+temp.py
+.env

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Flota UME León</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!--- Leaflet Base --->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!--- Leaflet Routing Machine + OpenRouteService --->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+    <script src="https://unpkg.com/lrm-openrouteservice@0.0.1/L.Routing.OpenRouteService.js"></script>
+    
+    <style>
+        body { 
+            margin: 0; 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            background: #0f172a;
+        }
+        #map { 
+            height: 100vh; 
+            width: 100vw; 
+            cursor: crosshair; 
+        }
+        .info {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 1000;
+            width: 310px;
+            background: rgba(15, 23, 42, 0.92);
+            color: #e2e8f0;
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            font-size: 14px;
+            backdrop-filter: blur(4px);
+        }
+        .title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 2px;
+        }
+        .subtitle {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-bottom: 10px;
+        }
+        .status {
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-bottom: 10px;
+            line-height: 1.35;
+        }
+        .section {
+            margin-top: 10px;
+        }
+        .section-label {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .info select {
+            width: 100%;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            border-radius: 8px;
+            padding: 8px 10px;
+            background: rgba(30, 41, 59, 0.9);
+            color: #e2e8f0;
+            font-size: 13px;
+        }
+        .info button {
+            width: 100%;
+            border: 0;
+            border-radius: 8px;
+            padding: 9px 10px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform .12s ease, filter .12s ease;
+        }
+        .info button:hover {
+            filter: brightness(1.06);
+        }
+        .info button:active {
+            transform: translateY(1px);
+        }
+        .primary {
+            background: #22c55e;
+            color: #052e16;
+        }
+        .secondary {
+            background: #facc15;
+            color: #422006;
+        }
+        .neutral {
+            background: #38bdf8;
+            color: #082f49;
+        }
+        .danger {
+            background: #ef4444;
+            color: white;
+        }
+        .active {
+            outline: 2px solid #ffffff;
+            outline-offset: 1px;
+        }
+        .hint {
+            margin-top: 10px;
+            font-size: 12px;
+            color: #cbd5e1;
+            line-height: 1.35;
+        }
+        .action-log {
+            margin-top: 8px;
+            font-size: 12px;
+            color: #93c5fd;
+            min-height: 16px;
+        }
+        .legend {
+            margin-top: 8px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px 10px;
+            font-size: 12px;
+            color: #cbd5e1;
+        }
+        .dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+        .fleet-panel {
+            background: rgba(15, 23, 42, 0.92);
+            color: #e2e8f0;
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(4px);
+        }
+        .right-column {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 1000;
+            width: 340px;
+            max-height: calc(100vh - 24px);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .panel-scroll {
+            overflow: auto;
+            min-height: 0;
+            flex: 1 1 50%;
+        }
+        .fleet-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .fleet-title {
+            font-size: 16px;
+            font-weight: 700;
+        }
+        .fleet-total {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+        .fleet-summary {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 10px;
+            font-size: 12px;
+        }
+        .fleet-summary-item {
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 8px;
+            padding: 6px 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .fleet-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .fleet-item {
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 9px;
+            padding: 8px;
+        }
+        .fleet-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .fleet-id {
+            font-weight: 700;
+            font-size: 13px;
+        }
+        .estado-tag {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 6px;
+            border-radius: 999px;
+            color: #0f172a;
+        }
+        .fleet-meta {
+            margin-top: 6px;
+            font-size: 12px;
+            color: #cbd5e1;
+            display: flex;
+            gap: 10px;
+        }
+        .hospital-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .hospital-item {
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 9px;
+            padding: 8px;
+        }
+        .hospital-name {
+            font-weight: 700;
+            font-size: 13px;
+        }
+        .hospital-state {
+            font-size: 11px;
+            color: #e2e8f0;
+            background: rgba(51, 65, 85, 0.9);
+            border-radius: 999px;
+            padding: 3px 8px;
+        }
+        .hospital-meta {
+            margin-top: 6px;
+            font-size: 12px;
+            color: #cbd5e1;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="info">
+        <div class="title">Flota UME León</div>
+        <div class="subtitle">Panel de acciones del mapa</div>
+        <div class="status">Estado: <span id="status">Conectando...</span></div>
+
+        <div class="section">
+            <div class="section-label">Pacientes</div>
+            <div class="button-group">
+                <select id="select-prioridad-paciente">
+                    <option value="NORMAL">Prioridad NORMAL</option>
+                    <option value="ALTA" selected>Prioridad ALTA</option>
+                    <option value="CRITICA">Prioridad CRÍTICA</option>
+                </select>
+                <button id="btn-agregar-paciente" class="primary" type="button">Añadir paciente</button>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-label">Flota</div>
+            <div class="button-group">
+                <select id="select-hospital-origen">
+                    <option value="">Cargando hospitales...</option>
+                </select>
+                <button id="btn-crear-ambulancia" class="secondary" type="button">Añadir ambulancia</button>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-label">Zonas bloqueadas</div>
+            <div class="button-group">
+                <button id="btn-agregar-restriccion" class="neutral" type="button">Dibujar zona bloqueada</button>
+                <button id="btn-finalizar-restriccion" class="secondary" type="button" style="display:none;">Finalizar zona</button>
+                <button id="btn-cancelar-restriccion" class="danger" type="button" style="display:none;">Cancelar zona</button>
+            </div>
+        </div>
+
+        <div class="hint">
+            1) Elige una acción. 2) Haz clic en el mapa.
+            Para zonas: añade varios puntos y pulsa "Finalizar zona".
+        </div>
+        <div id="action-log" class="action-log"></div>
+
+        <div class="legend">
+            <div><span class="dot" style="background:#00ff00"></span>Disponible</div>
+            <div><span class="dot" style="background:#FFFF00"></span>En ruta</div>
+            <div><span class="dot" style="background:#FFA500"></span>Hospital</div>
+            <div><span class="dot" style="background:#ff3b30"></span>Zona bloqueada</div>
+        </div>
+    </div>
+
+    <div class="right-column">
+        <aside class="fleet-panel panel-scroll">
+            <div class="fleet-head">
+                <div class="fleet-title">Estado ambulancias</div>
+                <div id="fleet-total" class="fleet-total">0 unidades</div>
+            </div>
+            <div id="fleet-summary" class="fleet-summary"></div>
+            <div id="fleet-list" class="fleet-list"></div>
+        </aside>
+
+        <aside class="fleet-panel panel-scroll">
+            <div class="fleet-head">
+                <div class="fleet-title">Estado hospitales</div>
+                <div id="hospital-total" class="fleet-total">0 centros</div>
+            </div>
+            <div id="hospital-summary" class="fleet-summary"></div>
+            <div id="hospital-list" class="hospital-list"></div>
+        </aside>
+    </div>
+
+    <div id="map"></div>
+    <script src="mapa.js"></script>
+</body>
+</html>
